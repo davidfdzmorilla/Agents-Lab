@@ -422,6 +422,10 @@ Decisiones que la especificación **no** fija. Los agentes de desarrollo no las 
 | OD-091 | ~~Qué es «selección por agente desde `provider_configs`» y qué UI hay en `(app)/projects/**` (relación con OD-046 y con el criterio de salida de M2)~~ **RESUELTA (2026-11-20, humano)**: (c) solo lectura con mapeo compartido. TASK-020 entrega `providerConfigFromRecord` en `@agentlab/providers/presets` (el mismo mapeo fila → `ProviderConfig` que usará el `worker` en TASK-015) y las pantallas `/projects` y `/projects/[id]` (Server Components, sin Server Actions ni escrituras). Editar la selección es de TASK-034. El criterio de salida de M2 se lee como «sin tocar el código de definiciones (`packages/agents`) ni el grafo». TASK-020 crea `/projects` (OD-046) | architect → humano | M2 (TASK-020; afecta a TASK-034) |
 | OD-092 | ~~Alcance del listado de `GET /api/providers` (global o por proyecto) y forma de sus errores~~ **RESUELTA (2026-11-20, humano)**: (a) listado global sin parámetros, con `projectId` en cada item; cualquier fallo da 500 `{ code: "INTERNAL", message: "Internal server error" }` con mensaje fijo, nunca el de la excepción (TASK-014 puede reajustar el código) | architect → humano | M2 (TASK-020) |
 | OD-093 | ~~Mecanismo de la salida restringida de `worker` y `web` (TD-018): proxy propio, Squid o red sin NAT~~ **RESUELTA (2026-11-20, humano)**: (a) `egress-gateway` propio en Node sobre el stage `runtime` de `docker/worker.Dockerfile`, con el código en `apps/worker/src/egress-gateway/**`. `web` y `worker` quedan solo en redes internas; proxy `CONNECT` al 443 con allowlist exacta (`openrouter.ai`, `generativelanguage.googleapis.com`), rechazo de rangos privados, loopback, link-local y metadatos, conexión a la IP comprobada y SNI igual al host; reenvío TCP de `127.0.0.1:3000` a `web:3000`. Se ejecuta en TASK-050. ADR-014 (Proposed) | architect → humano | M2 (TASK-050) |
+| OD-094 | ~~Partición de TASK-040: el DoD mezcla el ADR de herramientas (architect) con unas 25 deudas de imágenes, build, CI, lockfile y SDK que son de devops, web-dev, providers-dev y docs-keeper~~ **RESUELTA (2026-11-23, humano)**: (b) partir en cinco tareas. TASK-040 hace el spike y ADR-015 (architect, security REQUIRED). TASK-051 hace la higiene de imágenes, build y CI (devops, más web-dev en `apps/web/next.config.ts`). TASK-052 hace la migración a pnpm 11 y TypeScript 6.0.3 cuando ADR-015 esté Accepted (devops). TASK-053 sube los SDK de proveedores (providers-dev, con devops en el paso 0). TASK-054 revisa pnpm 12, TS 7, drizzle-kit 1.0 y Turbopack (architect, TODO, no después del 2027-03-31). Orden: 040 → 051 → 052 → 053. Bloques en el plan de TASK-040, §4 | architect → humano | Antes de ejecutar TASK-040 (crea TASK-051 a TASK-054) |
+| OD-095 | ~~Viñetas del DoD de TASK-040 que no se pueden cumplir tal como están escritas hoy: TD-019 (no hay `drizzle-kit` estable sin `@esbuild-kit/*`), TD-035 (vercel/next.js#82945 abierta) y TD-037 (la clave de Server Actions va dentro del build)~~ **RESUELTA (2026-11-23, humano)**: (a) re-apuntar. TD-019 y TD-035 pasan a TASK-054, cada una con su disparador. TD-037 pasa a TASK-034 con el texto corregido: la clave se fija en `next build` y queda dentro de la salida | architect → humano | Antes de ejecutar TASK-040 |
+| OD-096 | ~~Versiones objetivo de ADR-015 (pnpm 9 ya no tiene soporte; typescript-eslint admite TS < 6.1.0)~~ **RESUELTA (2026-11-23, humano)**: (a) pnpm 11.x y TypeScript 6.0.3. pnpm va en la última 11.x publicada hace ≥ 14 días en la fecha de `/next-task` de TASK-052, fijada con `+sha512.<hex>` en `packageManager`, en los Dockerfiles y en el `Makefile`. TS 7 queda condicionado a que typescript-eslint dé soporte no experimental de TS 7.1 y a que 7.1 sea estable con ≥ 14 días (TASK-054) | architect → humano | Antes de redactar ADR-015 |
+| OD-097 | ~~Modo de `pnpm deploy` con el pnpm nuevo: `--legacy` o `injectWorkspacePackages: true` (afecta a ADR-011 y a TD-026)~~ **RESUELTA (2026-11-23, humano)**: (c) lo decide el spike de TASK-040 (caso S6) con un criterio fijo. Será `injectWorkspacePackages: true` solo si `vitest`, `tsc` y `next dev` ven la edición de un fichero de `packages/core/src` sin reinstalar; si no, `--legacy`. ADR-015 recoge la evidencia y el modo que sale, y el cierre de TASK-040 asigna TD-026 a TASK-052 (inyección) o a TASK-054 (`--legacy`). La condición 1 de ADR-011 se mantiene en los dos casos | architect → humano | Antes de redactar ADR-015 |
 
 OD-008 no existe a propósito: se mencionó en sesión como "no abierta" y su número no se reutiliza.
 
@@ -719,3 +723,68 @@ Origen: plan de TASK-020 (`docs/reports/TASK-020-plan.md`, 2026-11-20, aprobado 
 - (c) `web` en una red bridge con `com.docker.network.bridge.enable_ip_masquerade: "false"` (sin NAT, pero con el puerto publicado), sin proxy. Pros: cero código. Contras: no restringe el `worker` (que necesita salir); el contenedor sigue alcanzando servicios del host por la puerta de enlace del bridge; en Docker Desktop no está garantizado; no es un control verificable.
 - **Recomendación del architect: (a)**, con la comprobación de SNI incluida y una verificación manual del humano en Docker Desktop (y en Linux si puede) documentada en el informe.
 - **Decisión (2026-11-20, humano): (a).** `egress-gateway` propio, con la comprobación de SNI y la verificación manual del humano en Docker Desktop (y en Linux si puede). Diseño en [ADR-014](adr/ADR-014-salida-restringida-egress-gateway.md) (Proposed); se ejecuta en TASK-050, y ARCHITECTURE §1 se actualiza cuando el ADR se acepte.
+
+### OD-094 … OD-097 — Propuestas (~~`PROPUESTA — pendiente de decisión humana`~~ **RESUELTAS 2026-11-23, humano → OD-094 (b), OD-095 (a), OD-096 (a), OD-097 (c)**; se conserva la propuesta como traza)
+
+Origen: plan de TASK-040 (`docs/reports/TASK-040-plan.md`, 2026-11-23, aprobado el 2026-11-23). Respuestas literales del humano (2026-11-23): OD-094 y OD-095, «5 tareas + mover (Recommended)»; OD-096, «pnpm 11 + TS 6.0.3 (Recommended)»; OD-097, «Lo decide el spike (Recommended)»; plan, «Aprobar todo (Recommended)». Versiones, fuentes y fechas en el §2 del plan; bloques literales de las tareas nuevas en el §4; reparto de la deuda en el §7. Fuentes consultadas el 2026-11-23:
+- registro npm (`typescript`, `typescript-eslint`, `pnpm`, `drizzle-kit`, `drizzle-orm`);
+- `github.com/pnpm/pnpm/blob/main/SECURITY.md`: 12.x con soporte; 11.x y 10.x «till 2027 April 30»; ≤ 9.x sin soporte;
+- pnpm.io: `blog/releases/11.0`, `blog/whats-different-in-pnpm-12`, `10.x/cli/deploy` y `settings/dependency-resolution`;
+- devblogs.microsoft.com: «Announcing TypeScript 7.0» (2026-07-08: «it does not ship with an API»);
+- typescript-eslint: issues #10940 y #12518 y PR #12803;
+- vercel/next.js#82945;
+- nextjs.org, `guides/self-hosting` («The key is embedded in the build output»).
+
+**OD-094 — Partición de TASK-040.** El scope literal (`docs/adr/**`, ARCHITECTURE §9) solo cubre el ADR. El DoD exige además cambios en Dockerfiles, `Makefile`, `package.json`, lockfile, CI y `apps/web/next.config.ts`. role-guard no deja al architect editar ninguno de esos ficheros, y `next.config.ts` tampoco lo puede editar devops (plan §6).
+- (a) Una sola tarea con varios owners por pasos (como OD-083). Pros: el DoD queda literal. Contras:
+  - la aceptación del ADR cae en mitad de la tarea, que se queda en `IN_PROGRESS` y bloquea las demás (una sola `IN_PROGRESS`);
+  - hay seis roles;
+  - con el tope de 3 ciclos de corrección, un fallo en la migración del lockfile bloquea también la higiene.
+- (b) Partir:
+  - TASK-040: spike y ADR-015 (architect, security REQUIRED);
+  - TASK-051: higiene de imágenes, build y CI, sin depender de la versión de pnpm (devops y web-dev). Paga TD-025, TD-031, TD-033, TD-036, TD-043, TD-048, TD-149, TD-150, TD-151 y TD-152;
+  - TASK-052: migración a pnpm y TypeScript tras ADR-015 `Accepted` (devops). Paga TD-006, TD-017, TD-046, TD-140, TD-159 y TD-160, más TD-026 según OD-097 y TD-051 en el README;
+  - TASK-053: subida de los SDK de proveedores (providers-dev, con devops en el paso 0). Paga TD-146, TD-162, TD-163, TD-166 y TD-183;
+  - TASK-054: revisión de herramientas (pnpm 12, TS 7, drizzle-kit 1.0 y Turbopack), en TODO y no después del 2027-03-31.
+
+  Pros: cada tarea se verifica sola; la higiene no espera al ADR; todas las TD tienen tarea de pago. Contras: cuatro tareas nuevas y unas 20 TD que re-apuntar.
+- (c) Dos tareas: el ADR y una sola tarea de implementación. Pros: menos tareas. Contras: los mismos problemas de tamaño y de ciclos que (a).
+- **Recomendación del architect: (b)**, con el orden TASK-040, TASK-051, TASK-052 y TASK-053, y TASK-054 en TODO.
+- **Decisión (2026-11-23, humano): (b).** Cinco tareas: TASK-040 (spike y ADR-015), TASK-051 (higiene), TASK-052 (migración), TASK-053 (SDK) y TASK-054 (revisión, TODO). El orden es 040 → 051 → 052 → 053, y los bloques literales están en el plan de TASK-040, §4.
+
+**OD-095 — Viñetas del DoD que hoy no se pueden cumplir tal como están escritas.**
+- TD-019: la última `drizzle-kit` estable es 0.31.11 (2026-09-21) y depende de `@esbuild-kit/esm-loader`. La 1.0.0-rc.5 y la rc.6 no tienen dependencias, pero exigen `drizzle-orm >=1.0.0-rc.5`, que no es estable.
+- TD-035: #82945 sigue abierta.
+- TD-037: según Next, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` se fija en `next build` y queda dentro de la salida, así que «definirla en runtime» no saca la clave de la imagen.
+
+Opciones:
+- (a) Re-apuntar: TD-019 y TD-035 a TASK-054, con un disparador cada una; TD-037 a TASK-034 (primera tarea que puede añadir Server Actions), con el texto corregido. Ahí la clave tendría que entrar como secreto de BuildKit en el build y la imagen no se publica. Pros: honesto con el estado real y sin dependencias rc. Contras: tres deudas siguen abiertas.
+- (b) Cumplir TD-019 con `drizzle-kit` y `drizzle-orm` 1.0 rc. Contras: rompe la regla de «última estable» de ARCHITECTURE §9, cambia la persistencia y el formato de las migraciones, y es mucho más alcance.
+- (c) Forzar `esbuild` ≥ 0.25 bajo `@esbuild-kit/core-utils` con un `override`. Pros: quita el GHSA. Contras: `@esbuild-kit/*` siguen ahí (deprecated), la compatibilidad no está probada y el GHSA solo afecta a `esbuild serve`, que no se usa.
+- **Recomendación del architect: (a).**
+- **Decisión (2026-11-23, humano): (a).** TD-019 y TD-035 pasan a TASK-054, cada una con su disparador: `drizzle-kit` 1.0 estable sin `@esbuild-kit/*` y el cierre de vercel/next.js#82945. TD-037 pasa a TASK-034 con el texto corregido: la clave se fija en `next build` y queda dentro de la salida.
+
+**OD-096 — Versiones objetivo de ADR-015.**
+- (a) pnpm 11.x y TypeScript 6.0.3:
+  - pnpm 11 tiene soporte hasta el 2027-04-30;
+  - su configuración es la que mantiene pnpm 12;
+  - el `audit` usa el endpoint bulk (TD-046);
+  - `minimumReleaseAge` automatiza OD-067 y permite retirar los `overrides` (TD-140);
+  - cambian `pnpm`→`pnpm-workspace.yaml`, `npm_config_*`→`pnpm_config_*`, `.npmrc` solo para autenticación, `strictDepBuilds` y store v11;
+  - TS 6.0.3 es la más alta que admite typescript-eslint (`<6.1.0`).
+
+  Contras: es la migración de configuración más grande, y habrá que pasar a 12 antes del 2027-04-30.
+- (b) pnpm 10.34.x y TypeScript 6.0.3. Pros: es la que menos cambia hoy. Contras: tiene el mismo fin de soporte, obliga a migrar la configuración otra vez a 11/12 en menos de cinco meses y deja el `audit` en el endpoint antiguo.
+- (c) pnpm 12.x y TypeScript 6.0.3. Pros: soporte sin fecha de fin. Contras:
+  - lleva 3 meses de reescritura en Rust;
+  - el paquete npm lleva `preinstall`/`postinstall` y descarga el binario nativo en el primer arranque, fuera del hash de `packageManager` (TD-017) y en conflicto con `COREPACK_ENABLE_NETWORK=0` del servicio `test`.
+- (d) pnpm 11.x manteniendo TypeScript 5.9.3 hasta TS 7. Pros: menos cambios. Contras: no paga TD-006 entera, y las deprecaciones de 6.0 llegan todas juntas con 7.
+- **Recomendación del architect: (a)**, con TS 7 condicionado a que typescript-eslint dé soporte no experimental de TS 7.1 y a que 7.1 sea estable con ≥ 14 días (TASK-054).
+- **Decisión (2026-11-23, humano): (a).** pnpm 11.x y TypeScript 6.0.3. pnpm va en la última 11.x publicada hace ≥ 14 días en la fecha de `/next-task` de TASK-052, fijada con `+sha512.<hex>`. TS 7 se revisa en TASK-054.
+
+**OD-097 — Modo de `pnpm deploy`.** En pnpm 10 y 11, `deploy` exige `injectWorkspacePackages: true`, que da un lockfile del deploy congelado y quizá pague TD-026, o bien `--legacy`, que es la semántica de pnpm 9 descrita en ADR-011. La inyección cambia también el desarrollo local: los paquetes del workspace pasan a ser copias en `node_modules`.
+- (a) `--legacy`. Pros: no cambia el desarrollo local. Contras: el `deploy` sigue sin congelar el lockfile (lo mitiga la condición 1 de ADR-011) y TD-026 pasa a TASK-054 (pnpm 12.2+ ya no exige la inyección).
+- (b) `injectWorkspacePackages: true` en todo el repo. Pros: `deploy` desde el lockfile compartido; probablemente sobra `npm pkg delete devDependencies`. Contras: riesgo de que `vitest`, `tsc` o `next dev` usen copias viejas de `packages/*` sin avisar.
+- (c) Lo decide el spike de TASK-040 (caso S6) con un criterio fijado ahora: (b) solo si `vitest`, `tsc` y `next dev` ven la edición de un fichero de `packages/core/src` sin reinstalar; si no, (a). ADR-015 recoge la evidencia.
+- **Recomendación del architect: (c).**
+- **Decisión (2026-11-23, humano): (c).** El spike S6 de TASK-040 aplica el criterio. Será `injectWorkspacePackages: true` solo si `vitest`, `tsc` y `next dev` ven la edición de `packages/core/src` sin reinstalar; si no, `--legacy`. ADR-015 fija el modo resultante con la evidencia. El cierre de TASK-040 asigna TD-026 a TASK-052 (inyección) o a TASK-054 (`--legacy`). La condición 1 de ADR-011 se mantiene.

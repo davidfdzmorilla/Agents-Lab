@@ -2,11 +2,12 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-11-23 (TASK-020 → DONE con TEST PASS, REVIEW APPROVED y SECURITY APPROVED en los ciclos 0 y 1, un ciclo de corrección; TD-178 a TD-186 registradas; TD-141, TD-142, TD-143 y TD-171 PAID; TD-012 parte 1 PAID; sin tareas desbloqueadas: TASK-050 sigue BLOCKED por ADR-014 Proposed y TASK-022 por TASK-021 y TASK-050) |
+| Última actualización | 2026-11-28 (TASK-040 → DONE con TEST PASS, REVIEW APPROVED y SECURITY APPROVED en los ciclos 0, 1 y 2, dos ciclos de corrección; ADR-015 Proposed, pendiente de aceptación humana; TASK-051 desbloqueada; TASK-055 creada BLOCKED; TD-187 a TD-195 registradas; TD-026 y TD-147 → TASK-052) |
 | Hito actual | M1 |
 | Tarea en IN_PROGRESS | — |
 | Tarea en REVIEW | — |
-| Tareas READY | TASK-040, TASK-041, TASK-043. TASK-046 BLOCKED (depende de M1 y de TASK-048). TASK-050 BLOCKED (depende de ADR-014 Accepted; TASK-020 DONE el 2026-11-23). TASK-049 TODO (no antes del 2026-11-25). |
+| Restricción temporal (hasta TASK-052 DONE) | Decisión humana del 2026-11-28 (SECURITY de TASK-040: pnpm 9.15.9 en 25 avisos, 12 HIGH): ninguna tarea cambia `pnpm-lock.yaml`; el humano no ejecuta `pnpm install` en el host sobre ramas que toquen el lockfile, manifiestos, `.npmrc` o parches. Se aplica en cada `/next-task` (p. ej., TASK-050). |
+| Tareas READY | TASK-041, TASK-043, TASK-051. TASK-046 BLOCKED (depende de M1 y de TASK-048). TASK-050 BLOCKED (depende de ADR-014 Accepted; TASK-020 DONE el 2026-11-23). TASK-049 TODO (no antes del 2026-11-25). |
 
 ## Cómo se lee este documento
 
@@ -563,19 +564,144 @@ Solo el Orchestrator (sesión) y `docs-keeper` editan este fichero.
 ## Transversal
 
 ### TASK-040 · ADR de herramientas: TypeScript 6/7 y pnpm con mantenimiento
-- **Estado**: READY · **Owner**: architect · **Depende de**: TASK-009
-- **Scope**: `docs/adr/**`, `docs/ARCHITECTURE.md` (§9), `docs/reports/TASK-040-plan.md`
+- **Estado**: DONE (2026-11-28; informe `docs/reports/TASK-040.md`; ADR-015 Proposed, pendiente de aceptación humana) (plan aprobado el 2026-11-23: `docs/reports/TASK-040-plan.md`; OD-094 (b), OD-095 (a), OD-096 (a), OD-097 (c)) · **Owner**: architect (cierre: docs-keeper) · **Depende de**: TASK-009 · **security REQUIRED** (decisiones de cadena de suministro: pin de pnpm por hash, antigüedad mínima automática y sus excepciones, modo de `pnpm deploy` frente a la condición 1 de ADR-011, peers opcionales en las imágenes) · **Paga**: ninguna; re-apunta la deuda según el plan §7 (la pagan TASK-034 y TASK-051 a TASK-054)
+- **Scope**: architect → `docs/adr/ADR-015-cadena-de-herramientas-ts6-pnpm11.md`, `docs/adr/ADR-000-indice-y-plantilla.md`, `docs/ARCHITECTURE.md` (§9, solo la referencia a ADR-015), `docs/TECHNICAL_SPEC.md` (§13), `docs/reports/TASK-040-plan.md`; validación fuera del repo, en contenedor en el scratchpad (DEVELOPMENT_WORKFLOW regla 11); docs-keeper en el cierre → `docs/TASKS.md`, `docs/TECHNICAL_DEBT.md` · **deps_allowed**: ninguna
+- **Plan**: `docs/reports/TASK-040-plan.md`.
 - **DoD**:
-  - ADR `Proposed` que evalúa subir TypeScript a 6/7 (cuando typescript-eslint lo soporte) y pnpm a una versión mantenida, con compatibilidad verificada y plan de migración; paga TD-006. `packageManager` y el pnpm de los Dockerfiles/Makefile fijados con hash (`pnpm@<v>+sha512.…`); `node_modules` de validación sin volumen persistente o verificado entre ejecuciones (TD-017). Subir `drizzle-kit` para quitar `@esbuild-kit/*` obsoletos (TD-019).
-  - Tests y helpers de test fuera de las imágenes `worker` y `migrate` (deuda LOW de TASK-008, TD-025): los paquetes inyectados por `pnpm deploy` no llevan `*.test.ts` ni `src/testing/**` (incluido el `DROP DATABASE` de `packages/persistence/src/testing/reset.ts`), con `files` en los `package.json` o con un `.dockerignore` de stage; evidencia: `find /app \( -name '*.test.ts' -o -path '*/src/testing/*' \)` vacío en las dos imágenes.
-  - Limpieza del `package.json` raíz en `migrate-deploy` (deuda LOW de TASK-008, condición 2 de ADR-011, TD-026): con el pnpm al que se suba, comprobar si `pnpm deploy` sigue instalando las devDependencies de la raíz o tiene una opción nativa para evitarlo; si es así, quitar `npm pkg delete devDependencies` del stage y aportar como evidencia `ls /app/node_modules/.bin` de `migrate` = `drizzle-kit tsx`; si no, el ADR lo documenta y la deuda sigue abierta.
-  - Deuda TD-031: `/app/tsconfig.json` de la imagen runtime extiende `../../tsconfig.base.json`, ausente; corregir o eliminar la herencia en la imagen.
-  - Deuda TD-033: `.dockerignore` (`!.npmrc`) excluye `**/.npmrc` anidados; añadir `--ignore-pnpmfile` en las instalaciones y deploy del Dockerfile, incluido `docker/web.Dockerfile:22` (`web`, TASK-007).
-  - Deuda TD-035: webpack con `extensionAlias` en lugar de Turbopack en `apps/web` (`apps/web/next.config.ts:15-17`); revisar la vuelta a Turbopack cuando resuelva `.js → .ts` del workspace (vercel/next.js#82945; ADR-012).
-  - Deuda TD-036: `sharp`/libvips en la imagen de `web` sin cargarse en runtime (`images.unoptimized: true`); excluirlos de la imagen hasta que se usen (ADR-012:63).
-  - Frontend de BuildKit fijado por digest: `# syntax=docker/dockerfile:1` en `docker/worker.Dockerfile` y `docker/web.Dockerfile` (deuda LOW de TASK-006, security).
-  - Deuda TD-037: claves de preview y `encryptionKey` generadas en el build dentro de la imagen de `web`; antes de publicarla, definir `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` en runtime o añadir Server Actions (ADR-012:65).
-  - `Accepted` solo tras aprobación humana.
+  1. Spike S1-S12 del plan §5 en contenedor `node:22.23.4-bookworm-slim` fijado por digest, sobre una copia filtrada del repo como `HOST_TAR` (sin `.env`), fuera del repo; resultados en ADR-015 («Verificación previa») con fecha, versiones exactas y ≤ 30 líneas de salida por caso en el informe.
+  2. ADR-015 `Proposed` (plantilla de ADR-000) con:
+     - TypeScript 6.0.3 y el disparador de TS 7;
+     - pnpm 11.x con versión exacta y `+sha512.<hex>`;
+     - lista de cambios de configuración de pnpm 11;
+     - modo de `deploy` resultante del criterio de OD-097, con su evidencia (precisa ADR-011 sin editarlo; condición 1 intacta);
+     - `minimumReleaseAge: 20160` y excepciones;
+     - retirada de `overrides` (TD-140);
+     - `audit` (TD-046);
+     - mecanismo de TD-159 y resultado de TD-160;
+     - estado de `drizzle-kit` (TD-019);
+     - lista de ficheros de código que TS 6 obliga a tocar, con su rol;
+     - plan de migración de TASK-052 paso a paso, vuelta atrás y lista de Verificación.
+  3. ADR-000: fila de ADR-015 `Proposed`.
+  4. ARCHITECTURE §9: filas de pnpm y TypeScript con «ADR-015 (Proposed); migración en TASK-052», sin cambiar versiones.
+  5. Cierre (docs-keeper):
+     - TASK-051 a TASK-054 ya están creadas por el Orchestrator el 2026-11-27 con los bloques del plan §4;
+     - deuda re-apuntada según el plan §7;
+     - TD-026 asignada a TASK-052 si ADR-015 fija la inyección, o a TASK-054 si fija `--legacy` (y la línea «Paga» de TASK-052 se ajusta);
+     - ficheros de código que TS 6 obliga a tocar: ninguno (ADR-015 §11; solo `apps/web/src/css.d.ts` por D1), así que el scope de roles de paquete de TASK-052 queda sin ficheros.
+  6. `Accepted` solo tras aprobación humana.
+
+### TASK-051 · Higiene de imágenes, build y CI (deuda de TASK-006, TASK-007, TASK-008 y TASK-042)
+- **Estado**: READY · **Owner**: devops (paso de `apps/web/next.config.ts`: web-dev; cierre: architect) · **Depende de**: TASK-040 · **security REQUIRED** (contexto de build e imágenes, frontend de BuildKit, CI, Dependabot) · **Paga**: TD-025, TD-031, TD-033, TD-036, TD-043, TD-048, TD-149, TD-150, TD-151, TD-152
+- **Scope**: devops → `.dockerignore`, `docker/worker.Dockerfile`, `docker/web.Dockerfile`, `Makefile`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/ci/check-node-version.sh`; web-dev → `apps/web/next.config.ts`; architect en el cierre → `docs/ARCHITECTURE.md` §9; docs-keeper → `docs/TASKS.md`, `docs/TECHNICAL_DEBT.md` · **deps_allowed**: ninguna (el frontend de BuildKit y las acciones no son dependencias npm; la regla de las dos semanas se aplica igual)
+- **Plan**: `docs/reports/TASK-040-plan.md` §3 (D5-D8) y §4.
+- **DoD**:
+  1. TD-025. `.dockerignore` excluye `**/*.test.ts`, `**/*.test.tsx`, `**/src/testing` y `**/vitest.config.*`. `find /app \( -name '*.test.ts' -o -path '*/src/testing/*' \)` vacío en `runtime`, `migrate` y `web` (incluido `packages/persistence/src/testing/reset.ts`).
+  2. TD-031. `/app/tsconfig.json` y `/app/tsconfig.config.json` no existen en `runtime` ni en `migrate` (`rm -f` en `worker-deploy` y `migrate-deploy`); con `docker compose up --build`, `migrate` sale con 0 y `worker` arranca.
+  3. TD-033.
+     - `--ignore-pnpmfile` en cada `pnpm fetch`, `pnpm install` y `pnpm deploy` de los dos Dockerfiles (incluido `docker/web.Dockerfile:22`), de `FETCH` e `IN_TEST` del `Makefile` y de los `pnpm install` de `ci.yml`.
+     - `.dockerignore` excluye `apps/**/.npmrc`, `packages/**/.npmrc` y `**/.pnpmfile.*` y conserva el `.npmrc` raíz.
+     - Canario en una copia: un `packages/core/.npmrc` y un `.pnpmfile.cjs` que escribe un fichero marcador no llegan a ninguna imagen y el marcador no aparece.
+  4. TD-036.
+     - `outputFileTracingExcludes` en `apps/web/next.config.ts` con las claves `next-server` y `/*` y patrones para `sharp` y `@img/*` (web-dev).
+     - `find /app \( -path '*sharp*' -o -path '*@img*' \)` vacío en `web`.
+     - `/api/health` da 200; `GET /_next/image?url=%2Fx&w=64&q=75` no da 5xx y el proceso sigue vivo.
+  5. TD-043. `# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183` en los dos Dockerfiles, o una versión posterior si en el `/next-task` ya hay otra publicada hace ≥ 14 días. Security cita la release `dockerfile/<v>` de `moby/buildkit` con fecha y comprueba el digest del índice.
+  6. TD-149, TD-150, TD-152. `scripts/ci/check-node-version.sh`:
+     - acepta el prefijo de registro (`docker.io/library/node:…`);
+     - revisa `COPY --from`, `RUN --mount=from` y `FROM ${ARG}`, y falla si no puede resolver la referencia a tag y digest;
+     - no da falso positivo con imágenes cuyo nombre acaba en «node»;
+     - valida todas las referencias de cada línea;
+     - acepta `NODE_IMAGE?=` y `NODE_IMAGE+=` sin espacio;
+     - falla si la línea `# syntax=` no lleva digest.
+
+     Casos positivos y negativos probados en una copia, con la salida en el informe.
+  7. TD-048, TD-151.
+     - `.github/dependabot.yml` con `github-actions` (`/`) y `docker` (`/docker`), `schedule.interval: weekly`, `cooldown.default-days: 14` y `open-pull-requests-limit: 3`; sin ecosistema npm.
+     - ARCHITECTURE §9 documenta la revisión manual de `NODE_IMAGE` y de la línea `# syntax=`.
+     - La activación de Dependabot en GitHub la hace el humano y security la verifica leyendo la API, con cita.
+  8. Makefile y CI. El reviewer cita las llamadas de `.github/workflows/ci.yml` (file:line) a los targets tocados. `make test`, `make validate` y la CI en verde.
+  9. Cierre. Architect: ARCHITECTURE §9 (frontend de BuildKit, Dependabot). TD-025, TD-031, TD-033, TD-036, TD-043, TD-048, TD-149, TD-150, TD-151 y TD-152 PAID.
+
+### TASK-052 · Migración a pnpm 11 y TypeScript 6.0 (ADR-015)
+- **Estado**: BLOCKED · **Owner**: devops (web-dev: `apps/web/src/css.d.ts`; roles de paquete: ninguno (ADR-015 §11); cierre: architect; README: docs-keeper) · **Depende de**: TASK-051, ADR-015 (Accepted) · **security REQUIRED** (gestor de paquetes, lockfile, imágenes, CI, antigüedad mínima) · **Paga**: TD-006, TD-017 (pin sin hash), TD-026 (ADR-015 fija la inyección; OD-097 c), TD-046, TD-140, TD-147, TD-159, TD-160, TD-051 (nota en el README)
+- **Scope**:
+  - devops → `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.npmrc`, `.dockerignore`, `compose.yaml` (solo el entorno y el volumen del servicio `test`), `Makefile`, `docker/worker.Dockerfile`, `docker/web.Dockerfile`, `.github/workflows/ci.yml`, `scripts/ci/**`, `tsconfig.base.json`, `apps/*/tsconfig*.json`, `packages/*/tsconfig*.json`, `eslint.config.js`;
+  - web-dev → `apps/web/src/css.d.ts` (nuevo);
+  - roles de paquete → ninguno (ADR-015 §11);
+  - architect en el cierre → `docs/ARCHITECTURE.md` §9;
+  - docs-keeper → `README.md`, `docs/TASKS.md`, `docs/TECHNICAL_DEBT.md`.
+
+  **deps_allowed**:
+  - `typescript@6.0.3`;
+  - `pnpm@<versión de ADR-015>` (solo `packageManager`, `engines.pnpm` y `corepack prepare`);
+  - cambios de transitivas al retirar `overrides`, solo a versiones con ≥ 14 días (los impone `minimumReleaseAge`).
+- **Diseño**: ADR-015 y `docs/reports/TASK-040-plan.md` §3.
+- **DoD**:
+  1. Pin (TD-017).
+     - `packageManager` = `pnpm@<v>+sha512.<hex>` de ADR-015, y la misma cadena en `corepack prepare` de los dos Dockerfiles y en `FETCH` del `Makefile`; `engines.pnpm` = `<v>`.
+     - Un check de `scripts/ci/`, ejecutado en el job `lint`, falla si no coinciden o falta el hash.
+     - Con un hash alterado, corepack falla (prueba en una copia).
+  2. Configuración.
+     - En `pnpm-workspace.yaml`: `overrides`, `engineStrict: true`, `minimumReleaseAge: 20160` con `minimumReleaseAgeStrict: true`, y `allowBuilds`/`strictDepBuilds` como fije ADR-015.
+     - Sin campo `pnpm` en `package.json`.
+     - `.npmrc` sin ajustes que no sean de registro o autenticación. Si queda vacío se retira, junto con sus referencias en los Dockerfiles, `.dockerignore` y `LOCK_TAR`.
+     - `git grep -n npm_config_ -- ':!docs'` vacío; el store usa `pnpm_config_store_dir`.
+  3. TD-140.
+     - Los 14 `overrides` actuales retirados. Si ADR-015 conserva alguno, lo enumera acotado como `padre@versión>hijo` con su motivo.
+     - Lista de transitivas que cambian, todas con ≥ 14 días según el registro (security).
+     - `pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile` en verde.
+  4. TD-006.
+     - `typescript` 6.0.3 en la raíz, con `typescript-eslint` 8.72.0 (`peerDependencies.typescript` `<6.1.0`).
+     - `apps/web/src/css.d.ts` con `declare module "*.css";` (web-dev).
+     - `pnpm -r typecheck`, `pnpm -r lint`, lint de la raíz, `format:check` y `next build --webpack` en verde en contenedor.
+  5. Deploy. Modo de ADR-015 (OD-097).
+     - Se mantiene la condición 1 de ADR-011: con un especificador alterado en un manifiesto o en el lockfile, el build falla (prueba en una copia).
+     - Si el modo es la inyección: sin `npm pkg delete devDependencies` y `ls /app/node_modules/.bin` de `migrate` = `drizzle-kit tsx`.
+     - Si el modo es `--legacy`: el stage `migrate-deploy` no cambia.
+  6. TD-159 y TD-160.
+     - Con el mecanismo de ADR-015, `find /app/node_modules/.pnpm -maxdepth 1 \( -name 'openai@*' -o -name 'ws@*' -o -name 'google-auth-library@*' -o -name 'gaxios@*' \)` vacío en `migrate` y `runtime`.
+     - Traza de carga de `tsx src/cli/migrate.ts` en contenedor sin `ws` ni `google-auth-library`.
+     - Se comprueba si TD-147 queda pagada también.
+  7. TD-046. Job `audit` con el pnpm nuevo (endpoint bulk) en verde y fail-closed (OD-050).
+  8. Store. Volumen de `make test` y clave de caché de CI con nombre nuevo, distintos de los de pnpm 9. La fase 2 sigue sin red y sin escritura persistente en el store compartido, con el mecanismo de ADR-015 verificado en S4.
+  9. Integración.
+     - `make test`, `make validate`, `docker compose up --build` (`migrate` 0, `worker` arranca, `/api/health` 200) y la CI en verde.
+     - Las evidencias de las viñetas 1 a 4 de TASK-051 se repiten con el pnpm nuevo.
+  10. Cierre.
+      - Architect: ARCHITECTURE §9 (pnpm, TypeScript, regla de antigüedad automatizada, `overrides`).
+      - Docs-keeper: README (requisitos de pnpm y `engineStrict`; nota de TD-051 sobre el ERROR `relation "langgraph.checkpoint_migrations" does not exist` del primer arranque, que es ruido de `setup()`) y deuda.
+  11. Deuda de TASK-040 (TD-190 a TD-194, en `docs/TECHNICAL_DEBT.md`), incluida la regla 7 de `.npmrc`: ningún `.npmrc` en el repo, con negativa en Verificación 2.
+
+### TASK-053 · Subida de SDKs de proveedores y revisión de su deuda (openai, @google/genai, msw)
+- **Estado**: BLOCKED · **Owner**: providers-dev (paso 0 de manifiesto y lockfile: devops; cierre: architect) · **Depende de**: TASK-052 · **security REQUIRED** (dependencias de red y de secretos) · **Paga**: TD-146, TD-162, TD-163, TD-166, TD-183
+- **Scope**: devops → `packages/providers/package.json`, `pnpm-lock.yaml`; providers-dev → `packages/providers/**`; architect en el cierre → `docs/ARCHITECTURE.md` §9; docs-keeper → `docs/TASKS.md`, `docs/TECHNICAL_DEBT.md` · **deps_allowed**: `openai` (7.x), `@google/genai` (2.x) y `msw` (3.x), cada uno en la última versión de esa línea mayor publicada hace ≥ 14 días a fecha de `/next-task` (versiones exactas en el packet)
+- **DoD**:
+  1. Versiones exactas y fechas verificadas por security, incluidas las transitivas nuevas (OD-067, con `minimumReleaseAge`).
+  2. TD-183. Revisado el constructor de `OpenAI` de la versión nueva: el catch de `packages/providers/src/openai-compatible/provider.ts:82` distingue los fallos que no son de clave o cabeceras, o la deuda se re-registra con la cita del SDK.
+  3. TD-146 y TD-163. Aserciones de timers (`timer-cleanup.test.ts:55`, `gemini/provider.test.ts`) revisadas con los SDK y msw nuevos; si siguen acopladas, el informe cita por qué.
+  4. TD-166. Mutantes M04, M16 y A5 re-ejecutados; los equivalentes, documentados.
+  5. TD-162. `node-domexception` fuera del lockfile, o aceptado con cita (sin aviso de seguridad).
+  6. Tests sin red ni timers reales; cobertura de `providers` ≥ 90 % (OD-066); `make test` y `make validate` en verde.
+
+### TASK-054 · Revisión de herramientas: pnpm 12, TypeScript 7, drizzle-kit 1.0 y Turbopack
+- **Estado**: TODO (no después del 2027-03-31: pnpm 10 y 11 pierden el soporte el 2027-04-30) · **Owner**: architect (devops en las subidas que abra) · **Depende de**: TASK-052 · **security**: no en la revisión; cada subida que abra lleva la suya · **Paga**: TD-019, TD-035; TD-026 si el cierre de TASK-040 se la asigna (modo `--legacy`); deuda nueva de fin de soporte de pnpm 11 y de TypeScript 7 (plan §7)
+- **Scope**: `docs/adr/**`, `docs/ARCHITECTURE.md` §9, `docs/reports/TASK-054-plan.md`
+- **DoD**:
+  - Para cada disparador, el estado con fuente y fecha:
+    - pnpm 12 (binario nativo cubierto por el pin; `deploy` sin `injectWorkspacePackages` desde 12.2.0);
+    - TypeScript 7.1 estable y soporte no experimental en typescript-eslint;
+    - `drizzle-kit` 1.0 estable sin `@esbuild-kit/*`;
+    - vercel/next.js#82945 cerrada.
+  - Cada disparador cumplido abre su tarea de subida; los no cumplidos fijan fecha nueva.
+  - La subida a pnpm 12 (o a otra línea con soporte) está ejecutada o planificada antes del 2027-04-30.
+
+### TASK-055 · Subida de `next` a 16.4.x con los avisos de 16.4.2 corregidos
+- **Estado**: BLOCKED · **Owner**: web-dev (manifiesto y lockfile: devops) · **Depende de**: TASK-052 (restricción temporal del lockfile) · **security REQUIRED** · **Paga**: TD-195 (`next` 16.4.2, 7 avisos moderate)
+- **Scope**: devops → `apps/web/package.json`, `pnpm-lock.yaml`; web-dev → `apps/web/**`; docs-keeper → `docs/TASKS.md`, `docs/TECHNICAL_DEBT.md` · **deps_allowed**: `next` en la última 16.4.x publicada hace ≥ 14 días a fecha de `/next-task` (hoy 16.4.6)
+- **DoD**:
+  1. Versión exacta y fecha verificadas por security; los 7 GHSA (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf) fuera de rango en `pnpm audit`.
+  2. `next build --webpack`, `make test`, `make validate` y CI en verde.
+  3. Se hace antes de usar Cache Components, rutas Edge o reenvío de `fetch`, o de publicar la imagen.
 
 ### TASK-041 · Protección de `main` y paso a ramas con PR
 - **Estado**: READY · **Owner**: devops (documenta y verifica; la configuración en GitHub la aplica el humano) · **Depende de**: TASK-009 · **security REQUIRED** · **Severidad de la deuda que paga**: MEDIUM (hallazgo de security en TASK-006)
@@ -1115,3 +1241,13 @@ Solo el Orchestrator (sesión) y `docs-keeper` editan este fichero.
 | 2026-11-23 | TASK-020, ciclo 1 terminado (providers-dev). `new OpenAI` queda dentro de try/catch y lanza `ProviderConfigInvalidError` con mensaje fijo (provider.ts:82). Nuevo `client-build.test.ts` con 4 tests: CR/LF y NUL en la clave, y nombre inválido en `OPENAI_CUSTOM_HEADERS` con y sin clave. Esto último también filtraba el canario y queda cubierto. Regla 13: con el arreglo quitado fallan los 4. Verificación en contenedor sin red: 371/371, cobertura 100/99.39. Incidencia: el store de pnpm estaba incompleto y el clasificador denegó un `pnpm fetch` con red; providers-dev no lo rodeó y el store se rellenó con el `make test` del humano. TASK-020 → REVIEW (tester completo; reviewer y security limitados al hallazgo). |
 | 2026-11-23 | TASK-020 tras el ciclo 1. **TEST PASS**: 371/371, cobertura 100/99.39, con las mutaciones C1-C3 muertas y M1-M7 re-muertas. **REVIEW APPROVED** con 2 NIT: la redacción del mensaje, que habla de «value» cuando falla el nombre, y falta un test con `\r` en el valor. **SECURITY APPROVED**: el MEDIUM queda cerrado y ningún canario sale en 15 sondas, OpenAI y Gemini incluidos. Deja 2 LOW nuevos: validar la clave en `resolveApiKey` y el catch genérico frente a futuras versiones del SDK. Sin bloqueos. Pendiente: `/close-task`. |
 | 2026-11-23 | TASK-020 → DONE. Cierre documental (docs-keeper). Veredictos: TEST PASS (ciclos 0 y 1; providers 371/371, cobertura 100/99.39); REVIEW APPROVED (ciclo 0 con 2 MINOR; ciclo 1 limitado al MEDIUM, APPROVED); SECURITY APPROVED (ciclo 0 con 1 MEDIUM y 4 LOW; ciclo 1 con el MEDIUM cerrado, APPROVED). Ciclos de corrección: 1 (MEDIUM de security: la clave en el `TypeError` del constructor de OpenAI; decisión humana «Corregir ya, ciclo 1»). `make test` 6/6 paquetes (providers 371, core 173, agents 89, persistence 112, worker 44, web 36) y `make validate` en verde (humano, 2026-11-23). Informe en `docs/reports/TASK-020.md`; plan en `docs/reports/TASK-020-plan.md`. Deuda: TD-178 a TD-186 registradas (todas LOW); TD-005 y TD-038 ampliadas; TD-141, TD-142, TD-143 y TD-171 PAID; TD-012 parte 1 PAID (sigue OPEN, pago en TASK-050 y TASK-037); TD-018 → TASK-050; TD-164 → solo TASK-027. Desbloqueadas: ninguna (TASK-050 sigue BLOCKED por ADR-014 Proposed; TASK-022 sigue BLOCKED por TASK-021 y TASK-050). |
+| 2026-11-23 | TASK-020 commit ec38bfb |
+| 2026-11-27 | TASK-040: el humano aprueba el plan del architect (`docs/reports/TASK-040-plan.md`, «Aprobar todo», decisión del 2026-11-23) y elige OD-094 (b) (partir en 5 tareas), OD-095 (a) (re-apuntar TD-019 y TD-035 a TASK-054, y TD-037 a TASK-034), OD-096 (a) (pnpm 11.x y TypeScript 6.0.3) y OD-097 (c) (el spike decide el modo de `pnpm deploy`). El DoD de TASK-040 queda refinado en 6 viñetas, con security REQUIRED. Se crean TASK-051 (higiene de imágenes, build y CI), TASK-052 (migración a pnpm 11 y TS 6), TASK-053 (subida de los SDK de proveedores) y TASK-054 (revisión de pnpm 12, TS 7, drizzle-kit 1.0 y Turbopack, no después del 2027-03-31). El reparto de la deuda en TECHNICAL_DEBT lo hace docs-keeper en el cierre de TASK-040. Pendiente de ajustar en el `/next-task` de TASK-043: su scope incluye `README.md` con owner devops, y role-guard no lo permite (aviso del architect). |
+| 2026-11-28 | TASK-040 → IN_PROGRESS (`/execute-task`). Scope del architect: ADR-015, ADR-000, ARCHITECTURE (§9), SPEC (§13) y el plan; `deps_allowed` vacío. Spike S1-S12 en contenedor fuera del repo. |
+| 2026-11-28 | TASK-040: IMPLEMENTATION del architect recibido (ADR-015 Proposed con pnpm 11.28.12 por hash, TS 6.0.3, `deploy` con inyección; ADR-000 y ARCHITECTURE §9). TASK-040 → REVIEW (`/verify-task`). |
+| 2026-11-28 | TASK-040 ciclo 0: TEST PASS, REVIEW APPROVED (5 MINOR, 5 NIT), SECURITY APPROVED (4 MEDIUM, 4 LOW), todos sobre el texto de ADR-015. Decisión humana: ciclo de corrección 1/3 sobre los 4 MEDIUM y los 5 MINOR (architect, solo ADR-015 y el plan); restricción temporal de lockfile y `pnpm install` en el host hasta TASK-052 DONE. TASK-040 → IN_PROGRESS. |
+| 2026-11-28 | TASK-040 ciclo 1: IMPLEMENTATION del architect (ADR-015 y plan:26 corregidos; añade `verifyDepsBeforeRun: error` con `ignorePnpmfile: true`). TASK-040 → REVIEW. |
+| 2026-11-28 | TASK-040 ciclo 1 verificado: TEST PASS, REVIEW APPROVED (MINOR del ciclo 0 cerrados; 2 MINOR y 3 NIT nuevos), SECURITY APPROVED (MEDIUM y LOW del ciclo 0 cerrados; 2 LOW nuevos: check de `scripts/ci/` rodeable y texto de `verifyDepsBeforeRun`). Pendiente `/close-task`. |
+| 2026-11-28 | TASK-040, `/close-task`: decisiones humanas — ciclo de corrección 2/3 sobre los 2 LOW de security (especificación del check de `scripts/ci/` y texto de `verifyDepsBeforeRun` en ADR-015); deuda LOW aprobada entera (TASK-054: fin de soporte de pnpm 11, TS 7, re-probar `verifyDepsBeforeRun` y precedencia env > workspace; TASK-052: check permanente de peers de TD-159, copias inyectadas con peers, sin ejecuciones concurrentes de `make test`/`make validate`, valorar `trustPolicy`/`blockExoticSubdeps`; TD-147 → TASK-052); `next` 16.4.6 → tarea fix nueva TASK-055 BLOCKED por TASK-052. TASK-040 → IN_PROGRESS. |
+| 2026-11-28 | TASK-040 ciclo 2 verificado: TEST PASS, REVIEW APPROVED (2 NIT), SECURITY APPROVED (LOW-1 y LOW-2 cerrados; 1 LOW nuevo: `.npmrc` con `registry=`). Decisión humana: «A TASK-052 y cerrar» — el LOW y los NIT pasan a deuda con pago en TASK-052 (TD-194), sin usar el ciclo 3. (Anotado por el Orchestrator tras el CLOSURE.) |
+| 2026-11-28 | TASK-040 cierre (docs-keeper) con informe `docs/reports/TASK-040.md`, TEST, REVIEW y SECURITY en los ciclos 0, 1 y 2; TASK-040 → DONE (ADR-015 Proposed, pendiente de aceptación humana); TASK-051 → READY; TASK-055 creada BLOCKED; TASK-052 ajustada (Paga, scope de roles de paquete, DoD 11); TD-187 a TD-195 registradas y TD re-apuntadas. |

@@ -24,6 +24,7 @@
 | ADR-012 | Build e imagen de `apps/web`: Next.js `standalone` con webpack | Accepted (2026-10-21, TASK-007; OD-039 a, OD-040 a; `web` sale con 143 bajo `SIGTERM` por diseño de Next, documentado en el DoD y no tratado como fallo; versiones por OD-042: `next 16.4.2` con excepción de seguridad, `react`/`react-dom 19.3.0` sin excepción; la imagen requiere un `tmpfs` en `.next/cache`, que provee compose, TASK-007 verificada 2026-10-21) |
 | ADR-013 | Sandbox de Claude Code como primera barrera del camino Bash (bash-guard segunda, `uchg` para lo excluido; amplía ADR-006 §4) | Proposed (2026-11-05; OD-054, OD-055, OD-056; ejecutan TASK-047 y TASK-048) |
 | ADR-014 | Salida restringida de `worker` y `web` con un `egress-gateway` propio (proxy `CONNECT` con allowlist y reenvío TCP a `web`) | Proposed (2026-11-20; OD-088 b, OD-093 a; ejecuta TASK-050) |
+| ADR-015 | Cadena de herramientas: TypeScript 6.0.3 y pnpm 11.28.12 fijado por hash, antigüedad mínima automática y `deploy` con inyección (precisa ADR-011 sin editarlo) | Proposed (2026-11-28; OD-096 a, OD-097 c; spike de TASK-040; ejecuta TASK-052) |
 
 ## Reglas
 
